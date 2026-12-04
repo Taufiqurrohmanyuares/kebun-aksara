@@ -1,0 +1,64 @@
+﻿services:
+  db:
+    image: mysql:8.0
+    container_name: kebun_aksara_db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: kebun_aksara
+      MYSQL_USER: ka_user
+      MYSQL_PASSWORD: ka_password_lokal
+      MYSQL_ROOT_PASSWORD: root_password_lokal
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password_lokal"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kebun_aksara_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DEBUG: "True"
+      SECRET_KEY: "django-insecure-docker-dev-key-kebun-aksara"
+      DB_NAME: kebun_aksara
+      DB_USER: ka_user
+      DB_PASSWORD: ka_password_lokal
+      DB_HOST: db
+      DB_PORT: "3306"
+      ALLOWED_HOSTS: "localhost,127.0.0.1,backend"
+      CORS_ALLOWED_ORIGINS: "http://localhost:3000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: kebun_aksara_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NEXT_PUBLIC_API_URL: "http://localhost:8000/api/v1"
+      NEXT_PUBLIC_ENABLE_DEMO: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+
+volumes:
+  mysql_data:
